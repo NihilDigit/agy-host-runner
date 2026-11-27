@@ -1,0 +1,5 @@
+state/
+start-silent.vbs
+node_modules/
+.env*
+*.log

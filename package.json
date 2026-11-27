@@ -1,0 +1,16 @@
+{
+  "name": "agy-dashboard",
+  "version": "0.1.0",
+  "description": "Zero-dependency Material 3 Expressive Host Runner for executing agent-enqueued desktop COM & GUI commands on WinSta0\\Default.",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "start": "bun run server.ts",
+    "open": "bun run server.ts --open",
+    "enqueue": "bun run enqueue.ts",
+    "test": "bun test"
+  },
+  "devDependencies": {
+    "@types/bun": "latest"
+  }
+}
