@@ -1,58 +1,49 @@
-# agy-dashboard · Host Runner
+# agy-host-runner
 
-Zero-dependency **Material 3 Expressive** local command queue & runner for AI coding agents on Windows.
+Headless file-IPC Host Runner and local build scheduler for Antigravity (`agy`) on Windows. Runs commands in the user's `WinSta0\Default` desktop session with lane concurrency limits, per-workspace mutex locks, real-time log streaming, and client-disconnect orphan cleanup.
 
-## Why this exists
+## Start daemon
 
-On Windows, agentic IDEs and CLIs (such as Google Antigravity) often spawn child shells attached to an isolated, non-interactive Win32 desktop (`WinSta0\exebox-...`) even when AppContainer sandboxing is disabled (`Turbo` mode) so console windows do not flash over your screen.
-
-Because Windows COM LocalServer32 / Running Object Table (`ROT`) registration is scoped by **Win32 Desktop** and **Integrity Level (`Medium IL`)**:
-- Calling `OneNote.Application`, `Excel.Application`, or other user-session COM servers from `WinSta0\exebox-...` hangs or spawns a conflicting headless process;
-- Elevating via UAC (`RunAs` → `High IL`) breaks COM binding against `Medium IL` desktop apps with `0x80080005 (CO_E_SERVER_EXEC_FAILURE)`;
-- Launching interactive GUI windows (Compose Desktop, Win32/WPF previews, hardware tools) inside `exebox-...` renders them invisible.
-
-**Host Runner** solves all three cleanly with a pure file-based handoff:
-1. You launch `server.ts` once in your normal user session (`WinSta0\Default`, `Medium IL`) — manually or via silent `HKCU\...\Run` login auto-start.
-2. Whenever an agent needs to run a desktop COM or GUI command in **any** repository, it runs `enqueue.ts`, writing a plain `pending` JSON file into `state/jobs/` (zero network calls from the agent).
-3. The **Material 3 Expressive** web UI (`http://127.0.0.1:18765`) surfaces the queued command via `fs.watch` + Server-Sent Events (with optional Web Notifications). You inspect/edit the command and click **Run**.
-4. Live `stdout`, `stderr`, and `exitCode` stream to the UI and persist atomically back to `state/jobs/<id>.json` for the agent to read.
-
----
-
-## Quick start
-
-Requires [Bun](https://bun.sh) (`>= 1.1`) on Windows 10/11 (x64 or ARM64). Zero `npm install` needed at runtime.
+Requires Bun `>= 1.1` on Windows. Run from your normal desktop session:
 
 ```powershell
-# Start in foreground and open http://127.0.0.1:18765
+# Foreground
 .\start.cmd
 
-# Or register silent background auto-start on Windows login (and launch immediately)
+# Silent background auto-start on Windows login
 pwsh -File .\install-autostart.ps1
 
 # Remove login auto-start
 pwsh -File .\install-autostart.ps1 -Remove
 ```
 
-## Enqueueing commands from an Agent
+## Usage
 
 ```powershell
-bun D:/Codes/agy-dashboard/enqueue.ts `
-  --title "Export OneNote page" `
-  --cwd "D:/Codes/my-project" `
-  --shell pwsh `
-  --reason "Requires interactive WinSta0\Default COM session" `
-  --cmd "pwsh -File ./scripts/sync.ps1"
+# Run a Gradle build through the serialized gradle lane (streams output live)
+bun E:/Codes/agy-host-runner/run.ts --cwd "E:/Codes/piko" --cmd "./gradlew :desktopApp:compileKotlinDesktop"
+
+# Launch a visible GUI window without blocking
+bun E:/Codes/agy-host-runner/run.ts --cwd "E:/Codes/piko" --detach --cmd "pwsh -File scripts/run-desktop.ps1"
+
+# Inspect active/queued jobs, tail logs, cancel, or safely drain & stop Gradle Daemon
+bun E:/Codes/agy-host-runner/run.ts --status
+bun E:/Codes/agy-host-runner/run.ts --tail latest
+bun E:/Codes/agy-host-runner/run.ts --cancel <jobId>
+bun E:/Codes/agy-host-runner/run.ts --drain-gradle-stop --cwd "E:/Codes/piko"
 ```
 
-Supported `--shell` values: `pwsh` (PowerShell 7, default), `powershell` (Windows PowerShell 5.1 for `[ref]` COM interop), and `cmd`.
+Options:
+- `--shell pwsh|powershell|cmd` (default `pwsh`)
+- `--lane gradle|host|default` (auto-inferred: `gradlew`/`gradle` → `gradle`, `--detach` → `host`, otherwise `default`)
+- `--timeout <ms>` (default `600000` for `gradle`, `120000` otherwise; starts counting only after execution begins)
+- `--detach`, `--no-wait`, `--json`, `--quiet`
 
-A ready-to-use agent skill definition is included at [`skills/host-runner/SKILL.md`](skills/host-runner/SKILL.md).
+Concurrency defaults (override via env): `AGY_GRADLE_CONCURRENCY=1`, `AGY_DEFAULT_CONCURRENCY=4`.
 
-## Security model
+Exit codes: `125` daemon offline, `124` timed out, `130` cancelled.
 
-- Binds strictly to `127.0.0.1` (`AGY_DASHBOARD_PORT`, default `18765`).
-- Generates an ephemeral 192-bit CSRF token per server boot injected only into the rendered HTML document (`x-agy-ui-token` + strict `Origin` check), ensuring commands are executed **only** when triggered by the user in the browser UI.
+Agent usage prompt: [skills/host-runner/SKILL.md](skills/host-runner/SKILL.md).
 
 ## License
 

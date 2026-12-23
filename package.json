@@ -1,13 +1,13 @@
 {
-  "name": "agy-dashboard",
-  "version": "0.1.0",
-  "description": "Zero-dependency Material 3 Expressive Host Runner for executing agent-enqueued desktop COM & GUI commands on WinSta0\\Default.",
+  "name": "agy-host-runner",
+  "version": "0.3.0",
+  "description": "Zero-dependency headless file-IPC Host Runner and build scheduler for Windows.",
   "type": "module",
   "license": "MIT",
   "scripts": {
-    "start": "bun run server.ts",
-    "open": "bun run server.ts --open",
-    "enqueue": "bun run enqueue.ts",
+    "daemon": "bun run daemon.ts",
+    "start": "bun run daemon.ts",
+    "run": "bun run run.ts",
     "test": "bun test"
   },
   "devDependencies": {
